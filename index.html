@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Window &amp; Door App — Worker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<script>
+tailwind.config={theme:{extend:{fontFamily:{sans:['Inter','sans-serif']},keyframes:{waveHand:{'0%,100%':{transform:'rotate(0deg)'},'25%':{transform:'rotate(15deg)'},'50%':{transform:'rotate(-10deg)'},'75%':{transform:'rotate(12deg)'}},twinkle:{'0%,100%':{opacity:'0.75',transform:'scale(0.95)'},'50%':{opacity:'1',transform:'scale(1.12)'}}},animation:{wave:'waveHand 2.2s ease-in-out infinite',twinkle:'twinkle 2.4s ease-in-out infinite'}}}};
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter','Segoe UI',sans-serif;}
+html{background:#020c1f;height:100%;max-width:100%;overflow-x:hidden;}
+body{background:#eef2f7;padding:15px;max-width:520px;width:100%;margin:auto;padding-bottom:30px;min-height:100vh;overflow-x:hidden;}
+h1{font-size:22px;text-align:center;margin-bottom:15px;color:#1a237e;}
+.card{background:#fff;border-radius:12px;padding:15px;margin-bottom:12px;box-shadow:0 2px 8px rgba(0,0,0,.08);}
+button.action-btn{width:100%;padding:14px;border-radius:8px;border:none;font-size:18px;font-weight:bold;cursor:pointer;margin-bottom:10px;}
+.btn-add{background:#1a237e;color:#fff;}.btn-back{background:#555;color:#fff;}
+#homeScreen,#messagesScreen,#msContactsScreen,#msThreadScreen{display:none;}
+.saved-item{background:#fff;padding:15px;border-radius:8px;margin-bottom:10px;box-shadow:0 2px 5px rgba(0,0,0,0.1);border-left:5px solid #1a237e;cursor:pointer;font-size:18px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;}
+
+/* NAVY GLASS THEME */
+body.home-active,body:has(#homeScreen[style*="block"]){padding:0 !important;max-width:440px !important;width:100% !important;margin:0 auto !important;background:#020c1f !important;overflow-x:hidden !important;}
+.toast{display:none;position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#0f2b5a;color:#fff;padding:10px 18px;border-radius:20px;border:1px solid #38bdf8;font-size:13.5px;font-weight:600;z-index:9999;box-shadow:0 8px 24px rgba(0,0,0,.45);}
+
+/* =========================================================
+   MESSAGES MODULE — STYLES (from Part 2)
+   ========================================================= */
+body.ms-active,
+body:has(#messagesScreen[style*="flex"]),
+body:has(#msThreadScreen[style*="flex"]),
+body:has(#msContactsScreen[style*="flex"]){
+  padding:0 !important;margin:0 !important;max-width:100% !important;width:100% !important;
+  background:#04122c !important;overflow:hidden !important;
+}
+html,body{-webkit-text-size-adjust:100%;text-size-adjust:100%;overscroll-behavior:none;}
+body{touch-action:manipulation;}
+
+.ms-screen{display:none;flex-direction:column;width:100%;max-width:100%;height:100vh;height:100dvh;overflow:hidden;color:#fff;
+  background:radial-gradient(circle at 50% 0%,#0a2a5e 0%,#071c44 46%,#04102a 100%);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;}
+
+.ms-header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:rgba(4,16,38,.96);
+  border-bottom:1px solid rgba(56,189,248,.22);flex-shrink:0;position:relative;z-index:5;}
+.ms-hbtn{background:transparent;border:none;color:#fff;width:34px;height:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex-shrink:0;}
+.ms-header h1{font-size:19px;font-weight:700;margin:0;color:#fff;flex:1;min-width:0;text-align:left;}
+.ms-hactions{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+
+.ms-menu{position:absolute;top:52px;right:10px;background:#0d2547;border:1px solid rgba(56,189,248,.3);border-radius:12px;
+  box-shadow:0 12px 30px rgba(0,0,0,.55);padding:6px;display:none;z-index:60;min-width:200px;}
+.ms-menu.show{display:block;}
+.ms-menu button{display:flex;align-items:center;gap:10px;width:100%;background:transparent;border:none;color:#e8f1ff;
+  font-size:14px;font-weight:600;padding:11px 12px;border-radius:8px;text-align:left;cursor:pointer;}
+.ms-menu button:active{background:rgba(56,189,248,.16);}
+.ms-menu .ms-menu-note{font-size:11px;line-height:1.45;color:#8fb3d9;padding:8px 12px 4px;border-top:1px solid rgba(56,189,248,.18);margin-top:4px;}
+
+.ms-searchbar{display:none;padding:8px 12px;background:rgba(4,16,38,.9);border-bottom:1px solid rgba(56,189,248,.14);flex-shrink:0;}
+.ms-searchbar.show{display:block;}
+.ms-searchbar input{width:100%;background:rgba(10,32,66,.9);border:1px solid rgba(125,211,252,.3);border-radius:22px;
+  padding:10px 16px;color:#fff;font-size:14.5px;outline:none;box-sizing:border-box;}
+.ms-searchbar input::placeholder{color:#7f9dc0;}
+
+.ms-pane{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:8px;}
+.ms-pane[hidden]{display:none;}
+
+.ms-chatrow{display:flex;align-items:center;gap:12px;padding:11px 14px;cursor:pointer;border-bottom:1px solid rgba(56,189,248,.1);}
+.ms-chatrow:active{background:rgba(56,189,248,.09);}
+.ms-av{width:48px;height:48px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  font-size:18px;font-weight:800;color:#fff;overflow:hidden;background:#1d4fa3;letter-spacing:.5px;}
+.ms-av.owner{background:linear-gradient(145deg,#7c3aed,#4c1d95);}
+.ms-av.sm{width:38px;height:38px;font-size:15px;}
+.ms-av.lg{width:56px;height:56px;font-size:21px;}
+.ms-av img{width:100%;height:100%;object-fit:cover;}
+.ms-chatmain{flex:1;min-width:0;}
+.ms-chattop{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.ms-chatname{font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ms-chattime{font-size:11.5px;color:#8fb3d9;flex-shrink:0;}
+.ms-chatbot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:3px;}
+.ms-chatlast{font-size:13px;color:#a8c4e0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px;}
+.ms-unread{background:#22c55e;color:#04240f;font-size:11.5px;font-weight:800;min-width:20px;height:20px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;padding:0 6px;flex-shrink:0;}
+
+.ms-empty{padding:46px 26px;text-align:center;color:#9fbfdd;}
+.ms-empty .ms-emoji{font-size:40px;display:block;margin-bottom:10px;}
+.ms-empty h3{margin:0 0 6px;color:#fff;font-size:16.5px;}
+.ms-empty p{margin:0;font-size:13px;line-height:1.55;}
+.ms-cs-tag{display:inline-block;margin-top:12px;background:rgba(56,189,248,.15);border:1px solid rgba(56,189,248,.45);
+  color:#7dd3fc;font-size:11.5px;font-weight:800;letter-spacing:.6px;padding:5px 12px;border-radius:20px;text-transform:uppercase;}
+
+.ms-newchat{position:absolute;right:16px;bottom:86px;width:54px;height:54px;border-radius:50%;border:none;cursor:pointer;
+  background:linear-gradient(145deg,#22c55e,#15803d);color:#fff;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 20px rgba(21,128,61,.5);z-index:20;padding:0;}
+.ms-newchat:active{transform:scale(.95);}
+
+.ms-tabbar{display:flex;flex-shrink:0;background:#071c42;border-top:1px solid rgba(56,189,248,.28);
+  padding-bottom:env(safe-area-inset-bottom);}
+.ms-tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 0 8px;background:transparent;
+  border:none;color:#8fb3d9;font-size:11.5px;font-weight:700;cursor:pointer;position:relative;}
+.ms-tab svg{width:22px;height:22px;}
+.ms-tab.active{color:#7dd3fc;}
+.ms-tab.active::after{content:"";position:absolute;top:0;width:44%;height:3px;border-radius:0 0 3px 3px;background:#7dd3fc;}
+
+.ms-thread-head{padding:9px 12px;}
+.ms-th-meta{flex:1;min-width:0;}
+.ms-th-meta h2{font-size:15.5px;font-weight:700;margin:0;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ms-th-meta p{font-size:11.5px;margin:1px 0 0;color:#8fb3d9;}
+.ms-thread{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 12px 4px;display:flex;flex-direction:column;gap:6px;}
+.ms-day{align-self:center;background:rgba(13,37,71,.9);border:1px solid rgba(56,189,248,.2);color:#9fbfdd;font-size:11px;
+  font-weight:700;padding:4px 12px;border-radius:20px;margin:8px 0;}
+.ms-bub{max-width:80%;padding:8px 10px 6px;border-radius:14px;font-size:14.5px;line-height:1.42;word-wrap:break-word;
+  position:relative;box-shadow:0 2px 6px rgba(0,0,0,.25);}
+.ms-bub.in{align-self:flex-start;background:#12233f;border:1px solid rgba(56,189,248,.18);border-bottom-left-radius:4px;}
+.ms-bub.out{align-self:flex-end;background:linear-gradient(145deg,#1d4fa3,#153b7d);border:1px solid rgba(125,211,252,.25);border-bottom-right-radius:4px;}
+.ms-bub img{max-width:100%;border-radius:10px;display:block;margin-bottom:4px;}
+.ms-bub .ms-meta{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:10.5px;color:#b7cde3;margin-top:3px;}
+.ms-bub.out .ms-meta{color:#cfe4ff;}
+.ms-tick{display:inline-flex;align-items:center;}
+.ms-tick svg{width:15px;height:15px;}
+.ms-tick.delivered svg{color:#dbeafe;}
+
+.ms-composer{display:flex;align-items:flex-end;gap:8px;padding:8px 10px;background:rgba(4,16,38,.97);
+  border-top:1px solid rgba(56,189,248,.2);flex-shrink:0;padding-bottom:calc(8px + env(safe-area-inset-bottom));}
+.ms-composer .ms-cbtn{background:transparent;border:none;color:#7dd3fc;width:38px;height:38px;display:flex;align-items:center;
+  justify-content:center;cursor:pointer;flex-shrink:0;padding:0;}
+.ms-composer input[type=text]{flex:1;min-width:0;background:rgba(10,32,66,.95);border:1px solid rgba(125,211,252,.28);
+  border-radius:22px;padding:11px 15px;color:#fff;font-size:14.5px;outline:none;}
+.ms-composer input[type=text]::placeholder{color:#7f9dc0;}
+.ms-sendbtn{background:linear-gradient(145deg,#22c55e,#15803d);border:none;color:#fff;width:44px;height:44px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;padding:0;box-shadow:0 4px 12px rgba(21,128,61,.45);}
+
+.ms-contact-row{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;border-bottom:1px solid rgba(56,189,248,.1);}
+.ms-contact-row:active{background:rgba(56,189,248,.09);}
+.ms-contact-info{flex:1;min-width:0;}
+.ms-contact-name{font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ms-contact-role{font-size:12px;color:#8fb3d9;margin-top:2px;}
+
+.ms-sheet{position:fixed;inset:0;background:rgba(2,10,26,.94);display:none;align-items:flex-end;justify-content:center;z-index:10050;}
+.ms-sheet.show{display:flex;}
+.ms-sheet-card{width:100%;max-width:430px;background:#0d2547;border:1px solid rgba(56,189,248,.3);border-radius:20px 20px 0 0;
+  padding:16px 16px 24px;color:#fff;max-height:86vh;overflow-y:auto;}
+.ms-sheet-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}
+.ms-sheet-head h3{font-size:17px;font-weight:800;margin:0;color:#fff;}
+.ms-x{background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);color:#fff;width:32px;height:32px;border-radius:50%;
+  font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;flex-shrink:0;}
+.ms-note{font-size:12.5px;line-height:1.5;color:#a8c4e0;margin:0 0 8px;}
+.ms-step{font-size:11.5px;font-weight:800;color:#7dd3fc;margin:14px 0 6px;letter-spacing:.4px;text-transform:uppercase;}
+.ms-sheet-row{display:flex;gap:8px;}
+.ms-input{flex:1;min-width:0;background:rgba(10,32,66,.95);border:1px solid rgba(125,211,252,.3);border-radius:11px;
+  padding:11px 13px;color:#fff;font-size:14px;outline:none;}
+.ms-input::placeholder{color:#7f9dc0;}
+.ms-btn{background:linear-gradient(145deg,#1d4fa3,#12305f);color:#fff;border:1px solid rgba(125,211,252,.4);border-radius:11px;
+  padding:11px 16px;font-size:13.5px;font-weight:700;cursor:pointer;white-space:nowrap;}
+.ms-btn.ghost{width:100%;background:rgba(56,189,248,.12);}
+.ms-paste{background:rgba(10,32,66,.95);border:1.5px dashed rgba(125,211,252,.45);border-radius:12px;min-height:66px;padding:12px;
+  font-size:13.5px;color:#8fb3d9;outline:none;display:flex;align-items:center;justify-content:center;text-align:center;}
+.ms-paste:focus{border-color:#7dd3fc;color:#dbeafe;}
+.ms-status{font-size:12.5px;margin-top:10px;min-height:16px;color:#7ee0a6;}
+.ms-status.err{color:#ff9b9b;}
+
+.ms-float-btn{position:fixed;left:auto;right:16px;bottom:104px;width:58px;height:58px;border-radius:50%;
+  border:2px solid #c084fc;background:linear-gradient(145deg,#7c3aed,#4c1d95);display:none;align-items:center;justify-content:center;
+  box-shadow:0 8px 22px rgba(76,29,149,.6);cursor:pointer;padding:0;z-index:1600;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;}
+.ms-float-btn.show{display:flex;}
+.ms-float-btn svg{width:27px;height:27px;display:block;pointer-events:none;}
+.ms-float-btn:active{transform:scale(.96);}
+.ms-float-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;border-radius:10px;background:#22c55e;color:#04240f;
+  font-size:11px;font-weight:800;display:none;align-items:center;justify-content:center;padding:0 5px;border:2px solid #04122c;}
+.ms-float-badge.show{display:flex;}
+
+/* =========================================================
+   STATUS / UPDATES (localStorage)
+   ========================================================= */
+.up-my-row{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer;border-bottom:1px solid rgba(56,189,248,.1);}
+.up-my-row:active{background:rgba(56,189,248,.09);}
+.up-avatar-wrap{position:relative;flex-shrink:0;width:56px;height:56px;display:flex;align-items:center;justify-content:center;}
+.up-avatar-wrap .ms-av{width:48px;height:48px;font-size:18px;}
+.up-avatar-wrap.has-ring::before{content:"";position:absolute;inset:0;border-radius:50%;border:2.5px solid #64748b;}
+.up-avatar-wrap.has-ring.unread::before{border-color:#22c55e;animation:upPulse 1.6s ease-in-out infinite;}
+@keyframes upPulse{0%,100%{transform:scale(1);opacity:1;}50%{transform:scale(1.06);opacity:.7;}}
+.up-plus{position:absolute;bottom:0;right:0;width:22px;height:22px;border-radius:50%;background:#22c55e;color:#04240f;font-weight:900;font-size:15px;display:flex;align-items:center;justify-content:center;border:2px solid #04122c;}
+.up-my-info,.up-contact-info{flex:1;min-width:0;}
+.up-my-name,.up-contact-name{font-size:15.5px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.up-my-sub,.up-contact-sub{font-size:12px;color:#8fb3d9;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.up-contact-row{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;border-bottom:1px solid rgba(56,189,248,.1);}
+.up-contact-row:active{background:rgba(56,189,248,.09);}
+.up-section-title{font-size:11.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#7dd3fc;padding:14px 14px 6px;}
+
+.ms-compose-card{width:100%;max-width:430px;background:#0d2547;border:1px solid rgba(56,189,248,.3);border-radius:20px 20px 0 0;padding:16px 16px 24px;color:#fff;}
+.ms-compose-card h3{font-size:17px;font-weight:800;margin:0 0 10px;color:#fff;}
+.ms-compose-textarea{width:100%;min-height:100px;resize:none;background:rgba(10,32,66,.95);border:1.5px solid rgba(125,211,252,.35);border-radius:12px;padding:12px;color:#fff;font-size:15px;outline:none;font-family:inherit;box-sizing:border-box;}
+.ms-compose-textarea::placeholder{color:#7f9dc0;}
+.ms-compose-colors{display:flex;gap:8px;margin:12px 0;flex-wrap:wrap;}
+.ms-compose-color{width:32px;height:32px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;}
+.ms-compose-color.active{border-color:#fff;box-shadow:0 0 0 2px rgba(34,197,94,.55);}
+
+.ms-viewer{position:fixed;inset:0;background:#000;display:none;z-index:20000;flex-direction:column;transition:background .25s;}
+.ms-viewer.show{display:flex;}
+.ms-viewer-progress{display:flex;gap:3px;padding:10px 10px 0;position:absolute;top:0;left:0;right:0;z-index:2;}
+.ms-viewer-progress .seg{flex:1;height:3px;background:rgba(255,255,255,.28);border-radius:2px;overflow:hidden;}
+.ms-viewer-progress .seg .fill{height:100%;width:0;background:#fff;}
+.ms-viewer-head{position:absolute;top:22px;left:12px;right:12px;display:flex;align-items:center;gap:10px;z-index:3;color:#fff;}
+.ms-viewer-head .ms-th-meta h2{font-size:15px;font-weight:700;margin:0;color:#fff;}
+.ms-viewer-head .ms-th-meta p{font-size:11.5px;margin:1px 0 0;color:rgba(255,255,255,.75);}
+.ms-viewer-body{flex:1;display:flex;align-items:center;justify-content:center;position:relative;padding:70px 0 90px;}
+.ms-viewer-body img{max-width:100%;max-height:100%;object-fit:contain;}
+.ms-viewer-text{max-width:80%;padding:24px;font-size:24px;font-weight:700;text-align:center;color:#fff;line-height:1.4;word-break:break-word;text-shadow:0 2px 8px rgba(0,0,0,.35);}
+.ms-viewer-nav{position:absolute;top:0;bottom:0;width:33%;cursor:pointer;z-index:2;}
+.ms-viewer-nav.left{left:0;}.ms-viewer-nav.right{right:0;}
+.ms-viewer-close{position:absolute;top:16px;right:14px;background:transparent;border:none;color:#fff;font-size:26px;cursor:pointer;z-index:5;padding:8px;text-shadow:0 2px 6px rgba(0,0,0,.8);}
+.ms-viewer-foot{position:absolute;bottom:24px;left:0;right:0;display:flex;justify-content:center;gap:10px;z-index:4;}
+.ms-viewer-foot button{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);color:#fff;border-radius:22px;padding:8px 18px;font-size:13px;font-weight:700;cursor:pointer;}
+.ms-viewer-foot button.danger{background:rgba(239,68,68,.35);border-color:rgba(248,113,113,.6);}
+</style>
+</head>
+<body>
+
+<!-- ============ CONNECT SCREEN ============ -->
+<div id="connectScreen" style="padding:20px;max-width:520px;margin:auto;min-height:80vh;text-align:center;">
+  <h1 style="color:#1a237e;font-size:28px;margin:40px 0 10px;">🪟 Window &amp; Door App</h1>
+  <p style="color:#666;margin-bottom:24px;">Worker App · Connect to Owner</p>
+  <div class="card" style="text-align:left;">
+    <p style="font-size:13px;color:#555;margin-bottom:12px;">Owner ke app mein Settings → Worker App se mila 6-digit Connect Code daalein.</p>
+    <input type="tel" id="codeInput" maxlength="6" autocomplete="off" placeholder="______" style="width:100%;padding:12px;border:1px solid #ccc;border-radius:8px;margin-bottom:12px;font-size:18px;text-align:center;">
+    <button class="action-btn btn-add" onclick="connectWithCode()">🔗 Connect</button>
+  </div>
+</div>
+
+<!-- ============ WORKER SELECT SCREEN ============ -->
+<div id="workerSelectScreen" style="display:none;padding:20px;max-width:520px;margin:auto;min-height:80vh;">
+  <h1 style="color:#1a237e;">👤 Apna naam chunein</h1>
+  <div class="card"><div id="workerPickList"></div></div>
+  <button class="action-btn btn-back" onclick="disconnect()">⬅️ Change Code</button>
+</div>
+
+<!-- ============ HOME SCREEN ============ -->
+<div id="homeScreen">
+  <div class="relative w-full min-h-screen overflow-hidden flex flex-col justify-between bg-[radial-gradient(circle_at_50%_18%,#0f357a_0%,#08204d_48%,#031029_100%)] text-white">
+    <div class="relative z-10 flex-1 flex flex-col">
+      <header class="pt-6 pb-3 px-5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-3.5">
+            <div class="w-12 h-12 rounded-xl bg-white/10 border border-sky-300/30 flex items-center justify-center text-2xl">🏠</div>
+            <div>
+              <h1 id="homeTitle" class="text-[21px] font-bold text-white" style="margin:0;color:#fff;text-align:left;">Window &amp; Door App</h1>
+              <p class="text-[12.5px] text-blue-100/90 mt-0.5">Plan • Design • Manage</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2"><span id="companyName" class="text-[12px] text-blue-100/90">Connected</span></div>
+        </div>
+      </header>
+      <div class="px-4 flex flex-col gap-4">
+        <section class="relative h-[88px] rounded-2xl border border-sky-300/25 bg-gradient-to-r from-[#132d5e]/90 via-[#1a3e7a]/85 to-[#15356b]/90 px-4 flex items-center gap-3">
+          <div class="text-[32px] animate-wave">👋</div>
+          <div>
+            <h2 id="welcome" class="text-[16.5px] font-bold text-white">Welcome Back!</h2>
+            <p class="text-[11.5px] text-blue-100/85">Your work projects and saved drawings</p>
+          </div>
+        </section>
+        <section class="grid grid-cols-2 gap-3.5">
+          <button type="button" onclick="showCreateList()" class="h-[136px] rounded-2xl p-4 flex flex-col items-center justify-center text-center border border-blue-300/30 bg-gradient-to-b from-[#1a4fa3] to-[#0d295c] active:scale-[0.97] cursor-pointer">
+            <div class="w-12 h-12 rounded-[13px] bg-white text-[#133b7d] flex items-center justify-center text-2xl font-bold mb-2">＋</div>
+            <span class="text-[14.5px] font-bold text-white leading-tight">Create<br>New Project</span>
+          </button>
+          <button type="button" onclick="openSavedList()" class="h-[136px] rounded-2xl p-4 flex flex-col items-center justify-center text-center border border-sky-300/30 bg-gradient-to-b from-[#1d63ab] to-[#0f3463] active:scale-[0.97] cursor-pointer">
+            <div class="text-4xl mb-2">📁</div>
+            <span class="text-[14.5px] font-bold text-white leading-tight">Saved<br>Projects</span>
+          </button>
+          <button type="button" onclick="openWorkerAttendance()" class="h-[136px] rounded-2xl p-4 flex flex-col items-center justify-center text-center border border-blue-300/30 bg-gradient-to-b from-[#1a54a8] to-[#0d2b5e] active:scale-[0.97] cursor-pointer">
+            <div class="text-4xl mb-2">👷</div>
+            <span class="text-[14.5px] font-bold text-white leading-tight">My<br>Attendance</span>
+          </button>
+          <button type="button" onclick="openMessagesScreen()" class="h-[136px] rounded-2xl p-4 flex flex-col items-center justify-center text-center border border-purple-300/40 bg-gradient-to-b from-[#7c3aed] to-[#4c1d95] active:scale-[0.97] cursor-pointer relative">
+            <div class="text-4xl mb-2">💬</div>
+            <span class="text-[14.5px] font-bold text-white leading-tight">Messages</span>
+            <span id="homeMsgBadge" style="display:none;position:absolute;top:8px;right:8px;min-width:22px;height:22px;border-radius:11px;background:#22c55e;color:#04240f;font-size:11px;font-weight:800;padding:0 6px;align-items:center;justify-content:center;">0</span>
+          </button>
+        </section>
+        <section class="rounded-2xl py-3 px-4 border border-sky-200/25 bg-[#16305c]/80 text-center">
+          <p class="text-[13px] text-white/90">Designed &amp; Developed by</p>
+          <div class="flex items-center justify-center gap-1.5 mt-0.5">
+            <span class="text-[20px] font-extrabold text-[#f3dca0]">Sahil</span>
+            <span class="animate-twinkle text-amber-300">✦</span>
+          </div>
+        </section>
+        <div class="flex justify-center">
+          <button type="button" onclick="disconnect()" class="w-[72%] max-w-[295px] h-[50px] rounded-full border border-white/80 bg-[#081d45]/85 flex items-center justify-center gap-3 cursor-pointer">
+            <i class="fas fa-sign-out-alt text-red-400"></i>
+            <span class="text-[16px] font-bold text-white">Disconnect</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ MESSAGES: FLOAT BUTTON ============ -->
+<button type="button" class="ms-float-btn" id="msFloatBtn" onclick="openMessagesScreen()" aria-label="Messages">
+  <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-2.8-.4L3 21l1.4-4.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/>
+    <circle cx="8.6" cy="11.6" r="1.1" fill="#fff" stroke="none"/>
+    <circle cx="12" cy="11.6" r="1.1" fill="#fff" stroke="none"/>
+    <circle cx="15.4" cy="11.6" r="1.1" fill="#fff" stroke="none"/>
+  </svg>
+  <span class="ms-float-badge" id="msFloatBadge">0</span>
+</button>
+
+<!-- ============ MESSAGES: CHATS SCREEN ============ -->
+<div id="messagesScreen" class="ms-screen">
+  <header class="ms-header">
+    <button type="button" class="ms-hbtn" onclick="closeMessagesScreen()" aria-label="Back">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <h1>Messages</h1>
+    <div class="ms-hactions">
+      <button type="button" class="ms-hbtn" onclick="msToggleSearch()" aria-label="Search">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      </button>
+      <button type="button" class="ms-hbtn" onclick="msToggleMenu('msMenu')" aria-label="Settings">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+      </button>
+    </div>
+    <div class="ms-menu" id="msMenu">
+      <button type="button" onclick="msToggleMenu('msMenu');msOpenContacts()">➕ Naya chat</button>
+      <button type="button" onclick="msToggleMenu('msMenu');msMarkAllRead()">✅ Sab read mark karein</button>
+      <button type="button" onclick="msToggleMenu('msMenu');msClearAllChats()">🗑️ Saari chats delete karein</button>
+      <div class="ms-menu-note">Messages sirf is phone me save hote hain (Local Storage). Doosre phone par apne aap sync nahi honge.</div>
+    </div>
+  </header>
+  <div class="ms-searchbar" id="msSearchWrap">
+    <input type="text" id="msSearch" placeholder="Search chats" autocomplete="off" oninput="msRenderChats(this.value)" />
+  </div>
+  <div class="ms-pane" id="msPaneChats"><div id="msChatList"></div></div>
+  <div class="ms-pane" id="msPaneUpdates" hidden><div id="msUpdatesList"></div></div>
+  <div class="ms-pane" id="msPaneCalls" hidden>
+    <div class="ms-empty">
+      <span class="ms-emoji">📞</span>
+      <h3>Calls</h3>
+      <p>App ke andar call feature abhi available nahi hai. Ye tabhi chalega jab calling system add hoga.</p>
+      <span class="ms-cs-tag">Coming Soon</span>
+    </div>
+  </div>
+  <button type="button" class="ms-newchat" onclick="msOpenContacts()" aria-label="New chat">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+  <nav class="ms-tabbar">
+    <button type="button" class="ms-tab active" data-tab="chats" onclick="msSwitchTab('chats')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.6 9.6 0 0 1-2.8-.4L3 21l1.4-4.2A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
+      <span>Chats</span>
+    </button>
+    <button type="button" class="ms-tab" data-tab="updates" onclick="msSwitchTab('updates')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <span>Updates</span>
+    </button>
+    <button type="button" class="ms-tab" data-tab="calls" onclick="msSwitchTab('calls')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/></svg>
+      <span>Calls</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ============ MESSAGES: CONTACTS SCREEN ============ -->
+<div id="msContactsScreen" class="ms-screen">
+  <header class="ms-header">
+    <button type="button" class="ms-hbtn" onclick="msBackToChats()" aria-label="Back">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <h1>New Chat</h1>
+  </header>
+  <div class="ms-pane"><div id="msContactsList"></div></div>
+</div>
+
+<!-- ============ MESSAGES: THREAD SCREEN ============ -->
+<div id="msThreadScreen" class="ms-screen">
+  <header class="ms-header ms-thread-head">
+    <button type="button" class="ms-hbtn" onclick="msBackToChats()" aria-label="Back">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="ms-av sm" id="msThAvatar">?</div>
+    <div class="ms-th-meta">
+      <h2 id="msThName">Chat</h2>
+      <p id="msThSub">Private chat</p>
+    </div>
+    <div class="ms-hactions">
+      <button type="button" class="ms-hbtn" onclick="msToggleMenu('msThMenu')" aria-label="Chat settings">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+      </button>
+    </div>
+    <div class="ms-menu" id="msThMenu">
+      <button type="button" onclick="msToggleMenu('msThMenu');msContactInfo()">👤 Contact info</button>
+      <button type="button" onclick="msToggleMenu('msThMenu');msClearChat()">🧹 Chat clear karein</button>
+      <div class="ms-menu-note">Chat history is phone me save rehti hai.</div>
+    </div>
+  </header>
+  <div class="ms-thread" id="msThreadBody"></div>
+  <div class="ms-composer">
+    <button type="button" class="ms-cbtn" onclick="msPickPhoto()" aria-label="Photo">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#7dd3fc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5-5L6 20"/></svg>
+    </button>
+    <input type="text" id="msMsgInput" placeholder="Message" autocomplete="off" onkeydown="if(event.key==='Enter')msSendText()" />
+    <button type="button" class="ms-sendbtn" onclick="msSendText()" aria-label="Send">
+      <svg width="21" height="21" viewBox="0 0 24 24" fill="#fff"><path d="M3.4 20.4l17.4-8.4L3.4 3.6 3.4 10l12 2-12 2z"/></svg>
+    </button>
+  </div>
+  <input type="file" id="msPhotoInput" accept="image/*" style="display:none;" />
+</div>
+
+<!-- ============ MESSAGES: PHOTO SHEET ============ -->
+<div class="ms-sheet" id="msPhotoSheet">
+  <div class="ms-sheet-card">
+    <div class="ms-sheet-head">
+      <h3>Photo bhejo</h3>
+      <button type="button" class="ms-x" id="msPhotoSheetClose" aria-label="Close">&times;</button>
+    </div>
+    <p class="ms-note">Is app ke andar phone ki gallery nahi khul rahi (WebView file picker support nahi karta). Neeche se photo bhejo.</p>
+    <div class="ms-step">Tarika 1 &middot; Photo ka link</div>
+    <div class="ms-sheet-row">
+      <input class="ms-input" id="msPhotoUrl" type="url" placeholder="https://.../photo.jpg" />
+      <button type="button" class="ms-btn" id="msPhotoUrlSend">Send</button>
+    </div>
+    <div class="ms-step">Tarika 2 &middot; Copy paste</div>
+    <div class="ms-paste" id="msPhotoPaste" contenteditable="true">Photo copy karo, phir yahan long-press karke Paste dabao</div>
+    <div class="ms-step">Tarika 3 &middot; Dobara try</div>
+    <button type="button" class="ms-btn ghost" id="msPhotoRetry">Gallery / File picker kholo</button>
+    <div class="ms-status" id="msPhotoStatus"></div>
+  </div>
+</div>
+
+<!-- ============ STATUS: COMPOSER SHEET ============ -->
+<div class="ms-sheet" id="msStatusComposeSheet">
+  <div class="ms-compose-card">
+    <div class="ms-sheet-head">
+      <h3>Naya Status</h3>
+      <button type="button" class="ms-x" onclick="msCloseStatusComposer()">&times;</button>
+    </div>
+    <textarea class="ms-compose-textarea" id="msStatusText" maxlength="200" placeholder="Kya soch rahe hain?"></textarea>
+    <div class="ms-compose-colors" id="msStatusColors"></div>
+    <div class="ms-step">Ya photo ka link (optional)</div>
+    <div class="ms-sheet-row">
+      <input class="ms-input" id="msStatusImageUrl" type="url" placeholder="https://.../photo.jpg" />
+    </div>
+    <div style="display:flex;gap:10px;margin-top:14px;">
+      <button type="button" class="ms-btn" style="flex:1;background:rgba(18,34,58,.7);color:#7dd3fc;border:1.5px solid rgba(125,211,252,.45);" onclick="msCloseStatusComposer()">Cancel</button>
+      <button type="button" class="ms-btn" style="flex:1;background:linear-gradient(145deg,#22c55e,#15803d);border:none;" onclick="msPostStatus()">Post</button>
+    </div>
+    <div class="ms-status" id="msStatusComposeStatus"></div>
+  </div>
+</div>
+
+<!-- ============ STATUS: VIEWER ============ -->
+<div class="ms-viewer" id="msStatusViewer">
+  <div class="ms-viewer-progress" id="msViewerProgress"></div>
+  <div class="ms-viewer-head" id="msViewerHead"></div>
+  <div class="ms-viewer-body" id="msViewerBody"></div>
+  <div class="ms-viewer-foot" id="msViewerFoot"></div>
+  <button class="ms-viewer-close" onclick="msCloseViewer()">&times;</button>
+</div>
+
+<div id="_customToast" class="toast"></div>
+
+<script>
+/* ============ FIREBASE ============ */
+const firebaseConfig = {apiKey:"AIzaSyB4oqDQpMd-eciLPV6QjwCtM-z7ro9q0PM",authDomain:"wood-list-56e52.firebaseapp.com",projectId:"wood-list-56e52",storageBucket:"wood-list-56e52.firebasestorage.app",messagingSenderId:"786857814001",appId:"1:786857814001:web:f9ec0b95d51220f1538650"};
+const SHARED_BASE = 'wds_shared';
+let auth = null, db = null, currentUser = null;
+if(typeof firebase !== 'undefined'){
+  try{ firebase.initializeApp(firebaseConfig); auth = firebase.auth(); db = firebase.firestore(); }
+  catch(e){ console.warn('Firebase init failed:', e); }
+}
+
+/* ============ STATE ============ */
+let workerCid = localStorage.getItem('w_app_cid') || '';
+let me = null;
+let workerCompany = 'Owner';
+let workers = [];
+let msChatsData = {};
+let msCurrentChatId = null;
+let msTab = 'chats';
+let msViewer = { authorId:null, items:[], index:0, timer:null };
+let msComposerBg = '#0e7490';
+const STATUS_TTL = 24 * 60 * 60 * 1000;
+const STATUS_COLORS = ['#0e7490','#0f766e','#7c3aed','#1e40af','#be185d','#c2410c','#166534','#0f172a'];
+
+/* ============ HELPERS ============ */
+const $ = id => document.getElementById(id);
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function showToast(t){ const e = $('_customToast'); if(!e) return; e.textContent = String(t); e.style.display = 'block'; clearTimeout(e._timer); e._timer = setTimeout(() => e.style.display = 'none', 2500); }
+window.showToast = showToast;
+
+const FLOAT_KEEP = ['fabMenu','_customToast','msFloatBtn','msPhotoSheet','msStatusViewer','msStatusComposeSheet'];
+function showScreenByName(id){
+  document.querySelectorAll('body > div, body > button').forEach(d => {
+    if(d.classList.contains('modal-overlay')) return;
+    if(FLOAT_KEEP.includes(d.id)) return;
+    if(d.classList.contains('ms-screen')){
+      d.style.display = (d.id === id) ? 'flex' : 'none';
+    } else {
+      d.style.display = (d.id === id) ? 'block' : 'none';
+    }
+  });
+  document.body.classList.toggle('home-active', id === 'homeScreen');
+  document.body.classList.toggle('ms-active', id === 'messagesScreen' || id === 'msContactsScreen' || id === 'msThreadScreen');
+  window.scrollTo(0,0);
+}
+window.goHome = () => { showScreenByName('homeScreen'); };
+window.showCreateList = () => showToast('Create New Project — full module original app me hai');
+window.openSavedList = () => showToast('Saved Projects — full module original app me hai');
+window.openWorkerAttendance = () => showToast('My Attendance — full module original app me hai');
+
+/* ============ FIREBASE CONNECT FLOW ============ */
+function ensureWorkerAuth(){
+  if(auth && auth.currentUser){ currentUser = auth.currentUser; return Promise.resolve(currentUser); }
+  if(!auth) return Promise.reject(new Error('Firebase not available'));
+  return auth.signInAnonymously().then(c => { currentUser = c.user; return c.user; });
+}
+function friendlyWorkerError(e){
+  const m = e?.message || String(e);
+  return /permission|insufficient/i.test(m) ? 'Firebase permission denied; Owner ko wds_shared rules check karni hongi.' : m;
+}
+
+window.connectWithCode = async function(){
+  const code = ($('codeInput')?.value || '').trim();
+  if(code.length < 4) return showToast('6-digit connect code daalein');
+  showToast('Connecting...');
+  try{
+    if(!db) return showToast('Firebase load nahi hua');
+    await ensureWorkerAuth();
+    const q = await db.collection(SHARED_BASE).where('code','==',code).limit(1).get();
+    if(q.empty) return showToast('Code galat hai ya Owner ne publish nahi kiya');
+    workerCid = q.docs[0].id.replace('_workers','');
+    localStorage.setItem('w_app_cid', workerCid);
+    await loadWorkersAndPick();
+  }catch(e){ showToast('Connect failed: ' + friendlyWorkerError(e)); }
+};
+
+async function loadWorkersAndPick(){
+  try{
+    await ensureWorkerAuth();
+    const s = await db.collection(SHARED_BASE).doc(workerCid + '_workers').get();
+    const meta = s.data() || {};
+    workers = meta.items || [];
+    workerCompany = meta.company || 'Owner';
+    if(!workers.length) return showToast('Owner ne abhi workers publish nahi kiye');
+    $('workerPickList').innerHTML = workers.map(w =>
+      `<div class="saved-item" onclick="pickWorker('${esc(w.id)}')"><span>👷 ${esc(w.name||'Worker')}</span><i class="fas fa-chevron-right"></i></div>`
+    ).join('');
+    showScreenByName('workerSelectScreen');
+  }catch(e){ showToast('Worker list load nahi hui: ' + friendlyWorkerError(e)); }
+}
+
+window.pickWorker = async function(id){
+  try{
+    await ensureWorkerAuth();
+    const s = await db.collection(SHARED_BASE).doc(workerCid + '_workers').get();
+    const meta = s.data() || {};
+    workers = meta.items || [];
+    workerCompany = meta.company || 'Owner';
+    me = workers.find(w => String(w.id) === String(id));
+    if(!me) return showToast('Worker profile nahi mila');
+    me.attendance = me.attendance || {};
+    localStorage.setItem('w_app_workerid', String(id));
+    startHome();
+  }catch(e){ showToast('Worker select nahi hua: ' + friendlyWorkerError(e)); }
+};
+
+function startHome(){
+  const n = me?.name || 'Worker';
+  $('homeTitle').textContent = '👷 ' + n;
+  $('welcome').textContent = 'Welcome, ' + n;
+  $('companyName').textContent = workerCompany + ' · connected';
+  showScreenByName('homeScreen');
+  updateHomeBadge();
+}
+
+window.disconnect = function(){
+  me = null;
+  localStorage.removeItem('w_app_workerid');
+  showScreenByName('connectScreen');
+};
+
+async function restoreSession(){
+  const wid = localStorage.getItem('w_app_workerid');
+  if(!workerCid || !wid || !db) return;
+  try{
+    await ensureWorkerAuth();
+    const s = await db.collection(SHARED_BASE).doc(workerCid + '_workers').get();
+    const meta = s.data() || {};
+    workers = meta.items || [];
+    workerCompany = meta.company || 'Owner';
+    me = workers.find(w => String(w.id) === String(wid));
+    if(me){ me.attendance = me.attendance || {}; startHome(); }
+  }catch(e){ console.warn('Restore failed', e); }
+}
+
+/* ============ MESSAGES MODULE ============ */
+function msChatKey(){ return `w_app_chats_${workerCid||'local'}_${me?.id||'me'}`; }
+function msLoadChats(){
+  try{ msChatsData = JSON.parse(localStorage.getItem(msChatKey()) || '{}') || {}; }
+  catch(e){ msChatsData = {}; }
+}
+function msSaveChats(){
+  try{ localStorage.setItem(msChatKey(), JSON.stringify(msChatsData)); }catch(e){}
+}
+function msContactsList(){
+  const list = [];
+  if(workerCompany) list.push({ id:'owner', name:workerCompany, role:'Owner' });
+  (workers||[]).forEach(w => {
+    if(w && w.id && String(w.id) !== String(me?.id)){
+      list.push({ id:String(w.id), name:w.name || 'Worker', role:'Worker' });
+    }
+  });
+  return list;
+}
+
+window.openMessagesScreen = function(){
+  if(!me) return showToast('Pehle connect karein');
+  msLoadChats();
+  showScreenByName('messagesScreen');
+  msSwitchTab('chats');
+  msRenderChats();
+};
+window.closeMessagesScreen = function(){
+  showScreenByName('homeScreen');
+  updateHomeBadge();
+};
+
+function msToggleMenu(id){
+  const m = $(id); if(!m) return;
+  document.querySelectorAll('.ms-menu.show').forEach(x => { if(x.id !== id) x.classList.remove('show'); });
+  m.classList.toggle('show');
+}
+function msToggleSearch(){
+  $('msSearchWrap')?.classList.toggle('show');
+}
+function msSwitchTab(tab){
+  msTab = tab;
+  document.querySelectorAll('.ms-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  ['chats','updates','calls'].forEach(k => {
+    const p = $('msPane' + k.charAt(0).toUpperCase() + k.slice(1));
+    if(p) p.hidden = (k !== tab);
+  });
+  if(tab === 'chats') msRenderChats();
+  if(tab === 'updates') msRenderUpdates();
+}
+
+function msDayLabel(ts){
+  const d = new Date(ts), now = new Date();
+  if(d.toDateString() === now.toDateString()) return 'Today';
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if(d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
+}
+function msNowText(ts){
+  const d = new Date(ts), now = new Date();
+  if(d.toDateString() === now.toDateString()) return d.toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+  const y = new Date(now); y.setDate(now.getDate() - 1);
+  if(d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-IN', { day:'2-digit', month:'short' });
+}
+
+function msRenderChats(query=''){
+  const list = $('msChatList'); if(!list) return;
+  const contacts = msContactsList();
+  const chats = [];
+  contacts.forEach(c => {
+    const data = msChatsData[c.id];
+    if(data && data.messages && data.messages.length){
+      const last = data.messages[data.messages.length - 1];
+      const unread = data.messages.filter(m => m.from !== 'me' && m.ts > (data.lastRead || 0)).length;
+      chats.push({ contact:c, last, unread, ts:last.ts });
+    }
+  });
+  chats.sort((a,b) => b.ts - a.ts);
+  const q = (query||'').trim().toLowerCase();
+  const filtered = chats.filter(c => !q || c.contact.name.toLowerCase().includes(q));
+  if(!filtered.length){
+    list.innerHTML = `<div class="ms-empty">
+      <span class="ms-emoji">💬</span>
+      <h3>No chats yet</h3>
+      <p>Neeche <b>+</b> button dabakar naya chat shuru karein.</p>
+    </div>`;
+    return;
+  }
+  list.innerHTML = filtered.map(c => {
+    const c0 = c.contact.name.charAt(0).toUpperCase();
+    const preview = (c.last.type === 'image') ? '📷 Photo' : (c.last.text || '');
+    const tick = (c.last.from === 'me') ? `<span class="ms-tick delivered"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 12l5 5L13 9M11 17l5-5 6-6"/></svg></span>` : '';
+    return `<div class="ms-chatrow" onclick="msOpenThread('${esc(c.contact.id)}')">
+      <div class="ms-av ${c.contact.id === 'owner' ? 'owner' : ''}">${esc(c0)}</div>
+      <div class="ms-chatmain">
+        <div class="ms-chattop">
+          <span class="ms-chatname">${esc(c.contact.name)}</span>
+          <span class="ms-chattime">${msNowText(c.ts)}</span>
+        </div>
+        <div class="ms-chatbot">
+          <span class="ms-chatlast">${tick}${esc(preview)}</span>
+          ${c.unread ? `<span class="ms-unread">${c.unread}</span>` : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function msOpenContacts(){
+  const list = $('msContactsList'); if(!list) return;
+  const contacts = msContactsList();
+  if(!contacts.length){
+    list.innerHTML = '<div class="ms-empty"><span class="ms-emoji">👥</span><h3>No contacts</h3><p>Abhi koi contact available nahi.</p></div>';
+    showScreenByName('msContactsScreen');
+    return;
+  }
+  list.innerHTML = contacts.map(c => `<div class="ms-contact-row" onclick="msOpenThread('${esc(c.id)}')">
+    <div class="ms-av ${c.id === 'owner' ? 'owner' : ''}">${esc(c.name.charAt(0).toUpperCase())}</div>
+    <div class="ms-contact-info">
+      <div class="ms-contact-name">${esc(c.name)}</div>
+      <div class="ms-contact-role">${esc(c.role || '')}</div>
+    </div>
+  </div>`).join('');
+  showScreenByName('msContactsScreen');
+}
+
+function msBackToChats(){
+  showScreenByName('messagesScreen');
+  msSwitchTab(msTab || 'chats');
+  msRenderChats();
+}
+
+window.msOpenThread = function(contactId){
+  msCurrentChatId = contactId;
+  msLoadChats();
+  const contact = msContactsList().find(c => c.id === contactId);
+  const name = contact?.name || 'Chat';
+  $('msThName').textContent = name;
+  $('msThSub').textContent = contact?.role || 'Private chat';
+  const av = $('msThAvatar');
+  av.textContent = name.charAt(0).toUpperCase();
+  av.classList.toggle('owner', contactId === 'owner');
+  if(msChatsData[contactId]){
+    msChatsData[contactId].lastRead = Date.now();
+    msSaveChats();
+  }
+  showScreenByName('msThreadScreen');
+  msRenderThread();
+};
+
+function msRenderThread(){
+  const body = $('msThreadBody'); if(!body) return;
+  const data = msChatsData[msCurrentChatId] || { messages:[] };
+  let lastDay = '';
+  const html = data.messages.map(m => {
+    const day = new Date(m.ts).toDateString();
+    let dayHtml = '';
+    if(day !== lastDay){ dayHtml = `<div class="ms-day">${msDayLabel(m.ts)}</div>`; lastDay = day; }
+    const time = new Date(m.ts).toLocaleTimeString('en-IN', { hour:'2-digit', minute:'2-digit' });
+    const cls = m.from === 'me' ? 'out' : 'in';
+    const content = (m.type === 'image') ? `<img src="${esc(m.imageUrl)}" alt="photo">` : esc(m.text || '');
+    const tick = (m.from === 'me') ? `<span class="ms-tick delivered"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 12l5 5L13 9M11 17l5-5 6-6"/></svg></span>` : '';
+    return dayHtml + `<div class="ms-bub ${cls}">${content}<div class="ms-meta">${time}${tick}</div></div>`;
+  }).join('');
+  body.innerHTML = html;
+  body.scrollTop = body.scrollHeight;
+}
+
+window.msSendText = function(){
+  const input = $('msMsgInput');
+  const text = (input?.value || '').trim();
+  if(!text) return;
+  msSendMessage({ type:'text', text, from:'me' });
+  input.value = '';
+};
+
+function msSendMessage(payload){
+  if(!msCurrentChatId) return;
+  if(!msChatsData[msCurrentChatId]) msChatsData[msCurrentChatId] = { messages:[], lastRead:0 };
+  const msg = Object.assign({ id:'m_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), ts:Date.now() }, payload);
+  msChatsData[msCurrentChatId].messages.push(msg);
+  msChatsData[msCurrentChatId].lastRead = Date.now();
+  msSaveChats();
+  msRenderThread();
+  updateHomeBadge();
+}
+
+window.msMarkAllRead = function(){
+  const contacts = msContactsList();
+  contacts.forEach(c => { if(msChatsData[c.id]) msChatsData[c.id].lastRead = Date.now(); });
+  msSaveChats();
+  msRenderChats();
+  updateHomeBadge();
+};
+
+window.msClearAllChats = function(){
+  if(!confirm('Saari chats delete karein?')) return;
+  msChatsData = {};
+  msSaveChats();
+  msRenderChats();
+  updateHomeBadge();
+};
+
+window.msClearChat = function(){
+  if(!msCurrentChatId) return;
+  if(!confirm('Is chat ko clear karein?')) return;
+  msChatsData[msCurrentChatId] = { messages:[], lastRead:Date.now() };
+  msSaveChats();
+  msRenderThread();
+};
+
+window.msContactInfo = function(){
+  const c = msContactsList().find(x => x.id === msCurrentChatId);
+  if(!c) return;
+  alert(`${c.name}\n${c.role || ''}`);
+};
+
+/* ---------- Photo sheet ---------- */
+window.msPickPhoto = function(){ $('msPhotoSheet')?.classList.add('show'); };
+$('msPhotoSheetClose')?.addEventListener('click', () => $('msPhotoSheet')?.classList.remove('show'));
+$('msPhotoUrlSend')?.addEventListener('click', () => {
+  const url = ($('msPhotoUrl')?.value || '').trim();
+  if(!url) return showToast('URL daalein');
+  msSendMessage({ type:'image', imageUrl:url, from:'me' });
+  $('msPhotoUrl').value = '';
+  $('msPhotoSheet')?.classList.remove('show');
+});
+$('msPhotoRetry')?.addEventListener('click', () => $('msPhotoInput')?.click());
+$('msPhotoInput')?.addEventListener('change', e => {
+  const file = e.target.files?.[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    msSendMessage({ type:'image', imageUrl:reader.result, from:'me' });
+    $('msPhotoSheet')?.classList.remove('show');
+  };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+$('msPhotoPaste')?.addEventListener('paste', e => {
+  const items = e.clipboardData?.items || [];
+  for(const item of items){
+    if(item.type.startsWith('image/')){
+      const file = item.getAsFile(); if(!file) continue;
+      const reader = new FileReader();
+      reader.onload = () => {
+        msSendMessage({ type:'image', imageUrl:reader.result, from:'me' });
+        $('msPhotoSheet')?.classList.remove('show');
+      };
+      reader.readAsDataURL(file);
+      e.preventDefault();
+      return;
+    }
+  }
+});
+
+/* ---------- Badges ---------- */
+function msTotalUnread(){
+  const contacts = msContactsList();
+  let total = 0;
+  contacts.forEach(c => {
+    const data = msChatsData[c.id];
+    if(data && data.messages) total += data.messages.filter(m => m.from !== 'me' && m.ts > (data.lastRead || 0)).length;
+  });
+  return total;
+}
+function updateHomeBadge(){
+  msLoadChats();
+  const total = msTotalUnread();
+  const fb = $('msFloatBtn');
+  if(fb) fb.classList.toggle('show', !!me && ($('homeScreen')?.style.display !== 'none'));
+  const fbBadge = $('msFloatBadge');
+  if(fbBadge){ fbBadge.textContent = total > 99 ? '99+' : total; fbBadge.classList.toggle('show', total > 0); }
+  const hb = $('homeMsgBadge');
+  if(hb){ hb.textContent = total > 99 ? '99+' : total; hb.style.display = total > 0 ? 'flex' : 'none'; }
+}
+
+/* ============ STATUS MODULE ============ */
+function msStatusKey(){ return `w_app_statuses_${workerCid}_${me?.id || 'me'}`; }
+function msSeenKey(){ return `w_app_status_seen_${workerCid}_${me?.id || 'me'}`; }
+function msLoadStatuses(){
+  try{
+    const a = JSON.parse(localStorage.getItem(msStatusKey()) || '[]');
+    if(!Array.isArray(a)) return [];
+    const t = Date.now();
+    return a.filter(s => s && s.expiresAt > t);
+  }catch(e){ return []; }
+}
+function msSaveStatuses(a){ try{ localStorage.setItem(msStatusKey(), JSON.stringify(a.slice(0,50))); }catch(e){} }
+function msLoadSeen(){ try{ const a = JSON.parse(localStorage.getItem(msSeenKey()) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; } }
+function msSaveSeen(a){ try{ localStorage.setItem(msSeenKey(), JSON.stringify(a.slice(0,300))); }catch(e){} }
+function msAgoText(ts){
+  const d = Date.now() - ts;
+  if(d < 60000) return 'Just now';
+  if(d < 3600000) return Math.floor(d/60000) + ' min ago';
+  if(d < 86400000) return Math.floor(d/3600000) + ' hr ago';
+  return Math.floor(d/86400000) + ' day ago';
+}
+
+function msRenderUpdates(){
+  const el = $('msUpdatesList'); if(!el) return;
+  const all = msLoadStatuses();
+  const seen = new Set(msLoadSeen());
+  const myItems = all.filter(s => s.authorId === 'me').sort((a,b) => a.createdAt - b.createdAt);
+  const contacts = msContactsList();
+  const grouped = {};
+  all.forEach(s => {
+    if(s.authorId === 'me') return;
+    if(!grouped[s.authorId]) grouped[s.authorId] = [];
+    grouped[s.authorId].push(s);
+  });
+  const contactRows = Object.entries(grouped).map(([id, items]) => {
+    items.sort((a,b) => a.createdAt - b.createdAt);
+    const c = contacts.find(x => x.id === id);
+    return { id, name:c?.name || items[0].authorName || 'Unknown', role:c?.role || '',
+             items, unread: items.some(s => !seen.has(s.id)) };
+  }).sort((a,b) => b.items[b.items.length-1].createdAt - a.items[a.items.length-1].createdAt);
+
+  let html = '';
+  html += `<div class="up-my-row" onclick="msOpenMyStatus()">
+    <div class="up-avatar-wrap ${myItems.length ? 'has-ring' : ''}">
+      <div class="ms-av">${esc((me?.name || 'Me').charAt(0).toUpperCase())}</div>
+      ${myItems.length ? '' : '<span class="up-plus">+</span>'}
+    </div>
+    <div class="up-my-info">
+      <div class="up-my-name">My Status</div>
+      <div class="up-my-sub">${myItems.length ? msAgoText(myItems[myItems.length-1].createdAt) + ' · Tap to view' : 'Tap to add status'}</div>
+    </div>
+  </div>`;
+  html += `<div class="up-section-title">Recent updates</div>`;
+  if(contactRows.length){
+    html += contactRows.map(c => `<div class="up-contact-row" onclick="msViewStatus('${esc(c.id)}')">
+      <div class="up-avatar-wrap has-ring ${c.unread ? 'unread' : ''}">
+        <div class="ms-av">${esc(c.name.charAt(0).toUpperCase())}</div>
+      </div>
+      <div class="up-contact-info">
+        <div class="up-contact-name">${esc(c.name)}</div>
+        <div class="up-contact-sub">${c.items.length} update${c.items.length > 1 ? 's' : ''} · ${msAgoText(c.items[c.items.length-1].createdAt)}</div>
+      </div>
+    </div>`).join('');
+  } else {
+    html += `<div class="ms-empty" style="padding:32px 24px;">
+      <span class="ms-emoji">📭</span>
+      <h3>No updates yet</h3>
+      <p>Aapke contacts ne abhi tak koi status nahi daala. Aap "My Status" se apna status add kar sakte hain.</p>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+
+window.msOpenStatusComposer = function(){
+  const sheet = $('msStatusComposeSheet'); if(!sheet) return;
+  $('msStatusText').value = '';
+  $('msStatusImageUrl').value = '';
+  const st = $('msStatusComposeStatus'); if(st){ st.textContent = ''; st.className = 'ms-status'; }
+  const colorsEl = $('msStatusColors');
+  colorsEl.innerHTML = STATUS_COLORS.map(c =>
+    `<button type="button" class="ms-compose-color ${c === msComposerBg ? 'active' : ''}" data-color="${c}" style="background:${c}"></button>`
+  ).join('');
+  colorsEl.querySelectorAll('.ms-compose-color').forEach(btn => {
+    btn.onclick = () => {
+      msComposerBg = btn.dataset.color;
+      colorsEl.querySelectorAll('.ms-compose-color').forEach(b => b.classList.toggle('active', b.dataset.color === msComposerBg));
+    };
+  });
+  sheet.classList.add('show');
+};
+window.msCloseStatusComposer = function(){ $('msStatusComposeSheet')?.classList.remove('show'); };
+window.msPostStatus = function(){
+  const text = ($('msStatusText')?.value || '').trim();
+  const url = ($('msStatusImageUrl')?.value || '').trim();
+  if(!text && !url){
+    const s = $('msStatusComposeStatus');
+    if(s){ s.textContent = 'Kuch to likhein ya image link daalein'; s.className = 'ms-status err'; }
+    return;
+  }
+  const now = Date.now();
+  const status = {
+    id:'st_' + now + '_' + Math.random().toString(36).slice(2,7),
+    authorId:'me', authorName: me?.name || 'Me', authorRole:'Worker',
+    type: url ? 'image' : 'text', text, imageUrl: url, bg: msComposerBg,
+    createdAt: now, expiresAt: now + STATUS_TTL
+  };
+  const all = msLoadStatuses(); all.unshift(status);
+  msSaveStatuses(all);
+  msCloseStatusComposer();
+  msRenderUpdates();
+  showToast('Status post ho gaya ✅');
+};
+
+window.msOpenMyStatus = function(){
+  const myItems = msLoadStatuses().filter(s => s.authorId === 'me');
+  if(myItems.length) msViewStatus('me');
+  else msOpenStatusComposer();
+};
+
+window.msViewStatus = function(authorId){
+  const items = msLoadStatuses().filter(s => s.authorId === authorId).sort((a,b) => a.createdAt - b.createdAt);
+  if(!items.length) return;
+  msViewer = { authorId, items, index:0, timer:null };
+  const seen = new Set(msLoadSeen());
+  items.forEach(s => seen.add(s.id));
+  msSaveSeen([...seen]);
+  const v = $('msStatusViewer'); if(!v) return;
+  v.classList.add('show');
+  msRenderViewer();
+};
+
+function msRenderViewer(){
+  const { items, index, authorId } = msViewer;
+  const s = items[index];
+  if(!s){ msCloseViewer(); return; }
+  const viewerEl = $('msStatusViewer');
+  viewerEl.style.background = (s.type === 'text') ? (s.bg || '#0e7490') : '#000';
+
+  const prog = $('msViewerProgress');
+  prog.innerHTML = items.map(() => '<div class="seg"><div class="fill"></div></div>').join('');
+
+  const contacts = msContactsList();
+  const contact = contacts.find(c => c.id === authorId);
+  const name = (authorId === 'me') ? (me?.name || 'Me') : (contact?.name || s.authorName || 'Unknown');
+  $('msViewerHead').innerHTML =
+    `<div class="ms-av sm">${esc(name.charAt(0).toUpperCase())}</div>
+     <div class="ms-th-meta"><h2>${esc(name)}</h2><p>${msAgoText(s.createdAt)}</p></div>`;
+
+  const body = $('msViewerBody');
+  let content = '';
+  if(s.type === 'image' && s.imageUrl){
+    content = `<img src="${esc(s.imageUrl)}" alt="status"
+      onerror="this.style.display='none';this.parentElement.querySelector('.ms-viewer-text').style.display='block'">
+      <div class="ms-viewer-text" style="display:none;background:transparent;">${esc(s.text || 'Photo load nahi hui 😕')}</div>
+      ${s.text ? `<div style="position:absolute;bottom:80px;left:0;right:0;text-align:center;padding:10px 20px;color:#fff;font-size:15px;text-shadow:0 2px 6px rgba(0,0,0,.85);">${esc(s.text)}</div>` : ''}`;
+  } else {
+    content = `<div class="ms-viewer-text">${esc(s.text || '')}</div>`;
+  }
+  body.innerHTML = `<div class="ms-viewer-nav left" id="msViewerPrev"></div>${content}<div class="ms-viewer-nav right" id="msViewerNext"></div>`;
+  $('msViewerPrev').onclick = msPrevStatus;
+  $('msViewerNext').onclick = msNextStatus;
+
+  const foot = $('msViewerFoot');
+  if(authorId === 'me'){
+    foot.innerHTML = `<button type="button" class="danger" onclick="msDeleteMyStatus('${esc(s.id)}')">🗑 Delete</button>
+                      <button type="button" onclick="msCloseViewer()">Close</button>`;
+  } else {
+    foot.innerHTML = `<button type="button" onclick="msCloseViewer()">Close</button>`;
+  }
+
+  clearTimeout(msViewer.timer);
+  const segs = prog.querySelectorAll('.seg .fill');
+  segs.forEach((f, i) => { f.style.transition = 'none'; f.style.width = i < index ? '100%' : '0'; });
+  const cur = segs[index];
+  if(cur) requestAnimationFrame(() => { cur.style.transition = 'width 5s linear'; cur.style.width = '100%'; });
+  msViewer.timer = setTimeout(() => msNextStatus(), 5000);
+}
+function msNextStatus(){ if(msViewer.index < msViewer.items.length - 1){ msViewer.index++; msRenderViewer(); } else msCloseViewer(); }
+function msPrevStatus(){ if(msViewer.index > 0){ msViewer.index--; msRenderViewer(); } else msCloseViewer(); }
+window.msCloseViewer = function(){
+  clearTimeout(msViewer.timer);
+  const v = $('msStatusViewer');
+  if(v){ v.classList.remove('show'); v.style.background = '#000'; }
+  msViewer = { authorId:null, items:[], index:0, timer:null };
+  msRenderUpdates();
+};
+window.msDeleteMyStatus = function(id){
+  const all = msLoadStatuses().filter(s => s.id !== id);
+  msSaveStatuses(all);
+  const items = all.filter(s => s.authorId === 'me').sort((a,b) => a.createdAt - b.createdAt);
+  if(!items.length){ msCloseViewer(); }
+  else {
+    msViewer.items = items;
+    if(msViewer.index >= items.length) msViewer.index = items.length - 1;
+    msRenderViewer();
+  }
+  showToast('Status delete ho gaya');
+};
+
+/* ============ INIT ============ */
+(function init(){
+  msLoadChats();
+  restoreSession();
+  updateHomeBadge();
+})();
+</script>
+</body>
+</html>
